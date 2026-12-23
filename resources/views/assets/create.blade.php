@@ -154,6 +154,20 @@
                 </div>
             </x-card>
 
+            {{-- Spesifikasi laptop — hanya untuk Laptop. --}}
+            <x-card :title="__('Spesifikasi Laptop')"
+                    x-show="type === 'Laptop'" x-cloak
+                    :description="__('Isi ringkasan spesifikasi laptop (RAM, CPU, penyimpanan, dll.) karena komponennya tidak ditracking per-unit.')">
+                <div>
+                    <x-input-label for="specs_laptop" :value="__('Spesifikasi (ringkasan teks)')" />
+                    <x-text-input id="specs_laptop" name="specs[laptop_specs]" type="text" class="mt-1"
+                                  :value="old('specs.laptop_specs')" maxlength="500"
+                                  placeholder="{{ __('Contoh: RAM 8GB DDR4 · CPU Intel i5-1135G7 · SSD 256GB') }}" />
+                    <x-input-error class="mt-2" :messages="$errors->get('specs.laptop_specs')" />
+                </div>
+            </x-card>
+
+            {{-- Sistem Operasi --}}
             <x-card :title="__('Sistem Operasi')"
                     x-show="type === 'PC' || type === 'Laptop'" x-cloak
                     :description="__('Komponen fisik dapat langsung dirakit pada bagian Susun Komponen di bawah.')">
@@ -166,14 +180,36 @@
                 </div>
             </x-card>
 
-            {{-- Rakit komponen saat aset dibuat (X3). Hanya untuk komputer. --}}
-            <x-card :title="__('Susun Komponen')"
+            {{-- Monitoring Zabbix — hanya untuk komputer. --}}
+            <x-card :title="__('Monitoring Zabbix')"
                     x-show="type === 'PC' || type === 'Laptop'" x-cloak
+                    :description="__('Isi Host ID dan URL monitoring Zabbix bila aset ini sudah terpasang agent Zabbix.')">
+                <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                    <div>
+                        <x-input-label for="zabbix_host_id" :value="__('Zabbix Host ID')" />
+                        <x-text-input id="zabbix_host_id" name="zabbix_host_id" type="text" class="mt-1 font-mono"
+                                      :value="old('zabbix_host_id')" maxlength="50"
+                                      placeholder="{{ __('Contoh: 10124') }}" />
+                        <x-input-error class="mt-2" :messages="$errors->get('zabbix_host_id')" />
+                    </div>
+                    <div>
+                        <x-input-label for="zabbix_monitoring_url" :value="__('URL Monitoring Zabbix')" />
+                        <x-text-input id="zabbix_monitoring_url" name="zabbix_monitoring_url" type="url" class="mt-1"
+                                      :value="old('zabbix_monitoring_url')" maxlength="255"
+                                      placeholder="{{ __('Contoh: https://zabbix.example.com/zabbix.php?action=host.view&hostid=10124') }}" />
+                        <x-input-error class="mt-2" :messages="$errors->get('zabbix_monitoring_url')" />
+                    </div>
+                </div>
+            </x-card>
+
+            {{-- Rakit komponen saat aset dibuat (X3). Hanya untuk PC. --}}
+            <x-card :title="__('Susun Komponen')"
+                    x-show="type === 'PC'" x-cloak
                     :description="__('Opsional. Tambah komponen pengadaan baru dan/atau pilih dari gudang — semuanya dipasang saat aset disimpan.')">
-                {{-- fieldset di-disable untuk non-komputer: kartu disembunyikan
+                {{-- fieldset di-disable untuk non-PC: kartu disembunyikan
                      `x-show`, tetapi kontrolnya tetap ada di DOM dan akan ikut
                      ter-submit bila tidak di-disable. --}}
-                <fieldset x-bind:disabled="! ['PC', 'Laptop'].includes(type)"
+                <fieldset x-bind:disabled="type !== 'PC'"
                           class="m-0 min-w-0 space-y-5 border-0 p-0">
                 <div class="space-y-5">
                     @php

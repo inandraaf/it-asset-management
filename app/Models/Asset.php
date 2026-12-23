@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\AssetStatus;
 use App\Enums\AssetType;
+use App\Traits\Auditable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -16,6 +17,7 @@ class Asset extends Model
 {
     use HasFactory;
     use SoftDeletes;
+    use Auditable;
 
     /**
      * Kolom kode yang dipakai CodeGenerator.
@@ -49,6 +51,8 @@ class Asset extends Model
         'department_id',
         'mac_address',
         'ip_address',
+        'zabbix_host_id',
+        'zabbix_monitoring_url',
         'location',
         'specs',
         'status',
@@ -60,7 +64,12 @@ class Asset extends Model
         'type' => AssetType::class,
         'status' => AssetStatus::class,
     ];
-
+    protected static function booted(): void
+    {
+        static::saving(fn (self $asset) => $asset->auditUpdate());
+        static::deleted(fn (self $asset) => $asset->auditDelete());
+        static::restored(fn (self $asset) => $asset->auditRestore());
+    }
     /**
      * Ringkasan perangkat keras yang dipasok pemanggil (bukan kolom DB).
      * Dipakai agar daftar aset tidak menembak query per baris.
@@ -326,6 +335,15 @@ class Asset extends Model
     public function brandLabel(): string
     {
         return filled($this->brand) ? $this->brand : 'Rakitan';
+    }
+
+    /**
+     * Mengembalikan Zabbix Host ID sebagai string (atau null jika belum diisi).
+     * Digunakan oleh ZabbixController untuk memanggil API monitoring.
+     */
+    public function zabbixHostId(): ?string
+    {
+        return filled($this->zabbix_host_id) ? (string) $this->zabbix_host_id : null;
     }
 
     /**

@@ -44,6 +44,8 @@ class UpdateAssetRequest extends FormRequest
             ],
             // Lokasi fisik hanya untuk CCTV (X2); dinolkan untuk jenis lain.
             'location' => ['nullable', 'string', 'max:150'],
+            'zabbix_host_id' => ['nullable', 'string', 'max:50'],
+            'zabbix_monitoring_url' => ['nullable', 'url', 'max:255'],
             // 'specs' nullable: Fase 2 hanya menyimpan OS yang bersifat opsional.
             'specs' => ['nullable', 'array'],
             ...$this->specRules(),
@@ -63,6 +65,10 @@ class UpdateAssetRequest extends FormRequest
                 ? ['required', 'string', 'max:100']
                 : ['nullable', 'string', 'max:100'];
         }
+
+        // Spesifikasi laptop (ringkasan teks manual) tidak ada di SPEC_KEYS,
+        // tapi tetap divalidasi dan disimpan.
+        $rules['specs.laptop_specs'] = ['nullable', 'string', 'max:500'];
 
         return $rules;
     }
@@ -89,6 +95,8 @@ class UpdateAssetRequest extends FormRequest
             'location' => $this->route('asset')->type->supportsLocation()
                 ? $normalize($this->input('location'))
                 : null,
+            'zabbix_host_id' => $normalize($this->input('zabbix_host_id')),
+            'zabbix_monitoring_url' => $normalize($this->input('zabbix_monitoring_url')),
             'specs' => $this->normalizedSpecs(),
         ]);
     }
@@ -114,7 +122,19 @@ class UpdateAssetRequest extends FormRequest
 
             if (is_string($value) && trim($value) !== '') {
                 $clean[$key] = trim($value);
+            } elseif (isset($this->route('asset')->specs[$key])) {
+                // Pertahankan nilai lama bila tidak dikirim ulang.
+                $clean[$key] = $this->route('asset')->specs[$key];
             }
+        }
+
+        // Spesifikasi laptop (ringkasan teks manual) tidak ada di SPEC_KEYS,
+        // tapi tetap disimpan agar tidak hilang.
+        if (isset($input['laptop_specs']) && is_string($input['laptop_specs'])
+            && trim($input['laptop_specs']) !== '') {
+            $clean['laptop_specs'] = trim($input['laptop_specs']);
+        } elseif (isset($this->route('asset')->specs['laptop_specs'])) {
+            $clean['laptop_specs'] = $this->route('asset')->specs['laptop_specs'];
         }
 
         return $clean;

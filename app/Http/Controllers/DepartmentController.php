@@ -24,7 +24,7 @@ class DepartmentController extends Controller
                 $query->where('nama_dept', 'ilike', $term);
             })
             ->orderBy('nama_dept')
-            ->paginate(25)
+            ->paginate(10)
             ->withQueryString();
 
         return view('departments.index', compact('departments'));

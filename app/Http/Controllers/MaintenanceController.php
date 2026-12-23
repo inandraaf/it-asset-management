@@ -23,7 +23,7 @@ class MaintenanceController extends Controller
         $items = AssetMaintenance::query()
             ->when($request->integer('asset_id'), fn ($q, int $id) => $q->where('asset_id', $id))
             ->latest()
-            ->paginate(20)
+            ->paginate(10)
             ->withQueryString();
 
         $assets = \App\Models\Asset::select(['id', 'asset_code', 'type'])->orderBy('asset_code')->get();

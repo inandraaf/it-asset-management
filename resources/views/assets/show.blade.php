@@ -154,6 +154,25 @@
                         $info[] = ['label' => __('Sistem Operasi'), 'value' => $asset->osLabel()];
                     }
 
+                    // Spesifikasi laptop (ringkasan teks manual).
+                    if ($asset->type->value === 'Laptop' && filled($asset->specs['laptop_specs'] ?? null)) {
+                        $info[] = ['label' => __('Spesifikasi Laptop'), 'value' => $asset->specs['laptop_specs']];
+                    }
+
+                    // Link monitoring Zabbix (hanya komputer yang terintegrasi).
+                    if ($asset->type->isComputer() && filled($asset->zabbix_monitoring_url ?? null)) {
+                        $info[] = [
+                            'label' => __('Monitoring Zabbix'),
+                            'value' => '<a href="'.$asset->zabbix_monitoring_url.'" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:text-indigo-800 hover:underline font-medium">Buka Dashboard Zabbix</a>',
+                            'html' => true,
+                        ];
+                    } elseif ($asset->type->isComputer() && filled($asset->zabbix_host_id ?? null)) {
+                        $info[] = [
+                            'label' => __('Zabbix Host ID'),
+                            'value' => $asset->zabbix_host_id,
+                        ];
+                    }
+
                     // Departemen pemilik (Printer).
                     if ($asset->department) {
                         $info[] = ['label' => __('Departemen Pemilik'), 'value' => $asset->department->nama_dept];
@@ -166,12 +185,126 @@
                     <div>
                         <dt class="text-xs font-medium uppercase tracking-wide text-slate-500">{{ $item['label'] }}</dt>
                         <dd class="mt-1 text-sm text-slate-900 {{ ($item['mono'] ?? false) ? 'font-mono' : '' }}">
-                            {{ $item['value'] }}
+                            @if ($item['html'] ?? false)
+                                {!! $item['value'] !!}
+                            @else
+                                {{ $item['value'] }}
+                            @endif
                         </dd>
                     </div>
                 @endforeach
             </dl>
         </x-card>
+
+        {{-- Widget Monitoring Zabbix (hanya untuk komputer dengan Zabbix Host ID) --}}
+        @if ($asset->type->isComputer() && filled($asset->zabbix_host_id ?? null))
+            <x-card :title="__('Monitoring Zabbix (Real-Time)')">
+                <div x-data="{ 
+                    metrics: null, 
+                    triggers: [], 
+                    loading: true, 
+                    error: null,
+                    refresh() {
+                        this.loading = true;
+                        this.error = null;
+                        fetch('{{ route('assets.zabbix.metrics', $asset) }}')
+                            .then(r => r.json())
+                            .then(data => {
+                                this.loading = false;
+                                if (data.success) {
+                                    this.metrics = data.metrics;
+                                    this.triggers = data.triggers;
+                                } else {
+                                    this.error = data.message;
+                                }
+                            })
+                            .catch(() => {
+                                this.loading = false;
+                                this.error = 'Gagal terhubung ke server Zabbix.';
+                            });
+                    }
+                }" x-init="refresh()">
+                    
+                    <div x-show="loading" class="flex flex-col items-center justify-center py-8 text-slate-500 text-sm">
+                        <svg class="animate-spin h-6 w-6 text-slate-400 mb-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        <span>{{ __('Memuat data monitoring...') }}</span>
+                    </div>
+
+                    <div x-show="error && !loading" class="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 mb-4">
+                        <span>{{ $error }}</span>
+                        @if (auth()->user()->isAdmin())
+                            <button type="button" x-on:click="refresh()" class="mt-2 text-xs text-indigo-600 hover:text-indigo-800 underline">
+                                {{ __('Coba Lagi') }}
+                            </button>
+                        @endif
+                    </div>
+
+                    <div x-show="metrics && !loading" class="grid grid-cols-2 gap-4 sm:grid-cols-4 mb-4">
+                        <!-- CPU Load -->
+                        <div x-show="metrics.cpu_load && metrics.cpu_load.value !== null" class="rounded-lg border border-slate-200 bg-white p-4">
+                            <dt class="text-xs font-medium uppercase tracking-wide text-slate-500">{{ __('CPU Load') }}</dt>
+                            <dd class="mt-1 text-xl font-mono font-bold text-slate-900" x-text="metrics.cpu_load.value"></dd>
+                            <dd class="mt-0.5 text-xs text-slate-500" x-text="metrics.cpu_load.units"></dd>
+                        </div>
+
+                        <!-- Memory Used -->
+                        <div x-show="metrics.memory_used_percent !== null" class="rounded-lg border border-slate-200 bg-white p-4">
+                            <dt class="text-xs font-medium uppercase tracking-wide text-slate-500">{{ __('Memory Used') }}</dt>
+                            <dd class="mt-1 text-xl font-mono font-bold text-slate-900" x-text="metrics.memory_used_percent + '%'"></dd>
+                            <dd class="mt-0.5 text-xs text-slate-500" x-text="metrics.memory_available ? (metrics.memory_available / 1024 / 1024 / 1024).toFixed(1) + ' GB free / ' + (metrics.memory_total / 1024 / 1024 / 1024).toFixed(1) + ' GB total' : ''"></dd>
+                        </div>
+
+                        <!-- Disk Used -->
+                        <div x-show="metrics.disk_used_percent !== null" class="rounded-lg border border-slate-200 bg-white p-4">
+                            <dt class="text-xs font-medium uppercase tracking-wide text-slate-500">{{ __('Disk Used') }}</dt>
+                            <dd class="mt-1 text-xl font-mono font-bold text-slate-900" x-text="metrics.disk_used_percent + '%'"></dd>
+                            <dd class="mt-0.5 text-xs text-slate-500" x-text="metrics.disk_free ? (metrics.disk_free / 1024 / 1024 / 1024).toFixed(1) + ' GB free / ' + (metrics.disk_total / 1024 / 1024 / 1024).toFixed(1) + ' GB total' : ''"></dd>
+                        </div>
+
+                        <!-- Uptime -->
+                        <div x-show="metrics.uptime && metrics.uptime.value !== null" class="rounded-lg border border-slate-200 bg-white p-4">
+                            <dt class="text-xs font-medium uppercase tracking-wide text-slate-500">{{ __('Uptime') }}</dt>
+                            <dd class="mt-1 text-xl font-mono font-bold text-slate-900" x-text="metrics.uptime.value"></dd>
+                            <dd class="mt-0.5 text-xs text-slate-500">{{ __('detik') }}</dd>
+                        </div>
+                    </div>
+
+                    <div x-show="metrics && !loading">
+                        <div class="mb-4">
+                            <dt class="text-xs font-medium uppercase tracking-wide text-slate-500 mb-1">{{ __('Status Trigger Zabbix') }}</dt>
+                            <div x-show="triggers.length > 0" class="space-y-2">
+                                <template x-for="trigger in triggers" :key="trigger.triggerid">
+                                    <div class="flex items-center justify-between p-2 rounded border" 
+                                         x-bind:class="trigger.is_problem ? 'border-rose-200 bg-rose-50' : 'border-emerald-200 bg-emerald-50'">
+                                        <span class="text-xs font-medium" x-bind:class="trigger.is_problem ? 'text-rose-700' : 'text-emerald-700'" x-text="trigger.description"></span>
+                                        <span class="text-xs font-mono" x-bind:class="trigger.is_problem ? 'text-rose-700' : 'text-emerald-700'" x-text="trigger.priority_label"></span>
+                                    </div>
+                                </template>
+                            </div>
+                            <div x-show="triggers.length === 0" class="text-xs text-slate-500 italic">{{ __('Tidak ada trigger aktif.') }}</div>
+                        </div>
+
+                        @if (auth()->user()->isAdmin())
+                            <button type="button" x-on:click="refresh()" class="text-xs text-indigo-600 hover:text-indigo-800 underline flex items-center gap-1">
+                                <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                </svg>
+                                <span>{{ __('Refresh Data') }}</span>
+                            </button>
+                        @endif
+
+                        <p class="mt-2 text-xs text-slate-400" x-text="'Diperbarui: ' + new Date().toLocaleTimeString()"></p>
+                    </div>
+
+                    <div x-show="!metrics && !loading && !error" class="text-center py-8 text-slate-500 text-sm">
+                        {{ __('Tidak ada data metrik dari Zabbix.') }}
+                    </div>
+                </div>
+            </x-card>
+        @endif
 
         {{-- Kredensial & akses remote (S5).
              Terbuka untuk semua role agar staf EDP yang didelegasikan dapat
@@ -298,8 +431,8 @@
             </x-card>
         @endif
 
-            {{-- Komponen terpasang — hanya untuk komputer (U3a) --}}
-            @if ($asset->type->isComputer())
+            {{-- Komponen terpasang — hanya untuk PC (U3a) --}}
+            @if ($asset->type->supportsComponents())
             <x-card :title="__('Komponen Terpasang')" :padded="false">
                 @if (auth()->user()->isAdmin())
                     <x-slot name="actions">

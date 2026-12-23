@@ -24,42 +24,60 @@ class ComponentController extends Controller
 
     public function index(Request $request): View
     {
+        $this->authorize('viewAny', Component::class);
+
         // Komponen baru tampil teratas SEKALI saja (W3); berikutnya urut kode.
         $highlightId = session()->pull('highlight_component_id');
 
-        $components = Component::query()
-            ->with('activeInstallation.asset')
-            ->when($request->filled('q'), function ($query) use ($request) {
-                $term = '%'.str_replace(['%', '_'], ['\%', '\_'], (string) $request->string('q')).'%';
+        $showingCategories = !$request->filled('category');
 
-                $query->where(fn ($w) => $w
-                    ->where('component_code', 'ilike', $term)
-                    ->orWhere('serial_number', 'ilike', $term)
-                    ->orWhere('brand', 'ilike', $term)
-                    ->orWhere('model', 'ilike', $term));
-            })
-            ->when($request->filled('category'), fn ($query) => $query
-                ->where('category', $request->string('category')))
-            ->when($request->filled('status'), fn ($query) => $query
-                ->where('status', $request->string('status')))
-            // Urutan tetap: kode komponen.
-            ->when($highlightId, fn ($query) => $query
-                ->orderByRaw('CASE WHEN components.id = ? THEN 0 ELSE 1 END', [$highlightId]))
-            ->orderBy('component_code')
-            ->orderBy('id')
-            ->paginate(20)
-            ->withQueryString();
+        $components = collect();
+
+        if (!$showingCategories) {
+            $components = Component::query()
+                ->with('activeInstallation.asset')
+                ->when($request->filled('q'), function ($query) use ($request) {
+                    $term = '%'.str_replace(['%', '_'], ['\%', '\_'], (string) $request->string('q')).'%';
+
+                    $query->where(fn ($w) => $w
+                        ->where('component_code', 'ilike', $term)
+                        ->orWhere('serial_number', 'ilike', $term)
+                        ->orWhere('brand', 'ilike', $term)
+                        ->orWhere('model', 'ilike', $term));
+                })
+                ->when($request->filled('category'), fn ($query) => $query
+                    ->where('category', $request->string('category')))
+                ->when($request->filled('status'), fn ($query) => $query
+                    ->where('status', $request->string('status')))
+                // Urutan tetap: kode komponen.
+                ->when($highlightId, fn ($query) => $query
+                    ->orderByRaw('CASE WHEN components.id = ? THEN 0 ELSE 1 END', [$highlightId]))
+                ->orderBy('component_code')
+                ->orderBy('id')
+                ->paginate(20)
+                ->withQueryString();
+        }
+
+        $categoryCounts = Component::query()
+            ->select('category', DB::raw('count(*) as total'))
+            ->whereNull('deleted_at')
+            ->groupBy('category')
+            ->pluck('total', 'category');
 
         return view('parts.index', [
             'components' => $components,
             'categories' => ComponentCategory::options(),
             'statuses' => ComponentStatus::options(),
+            'categoryCounts' => $categoryCounts,
+            'showingCategories' => $showingCategories,
             'highlightId' => $highlightId,
         ]);
     }
 
     public function create(): View
     {
+        $this->authorize('create', Component::class);
+
         return view('parts.create', [
             'categories' => ComponentCategory::options(),
             'specMap' => ComponentCategory::specMap(),
@@ -89,12 +107,14 @@ class ComponentController extends Controller
 
     public function show(Component $component): View
     {
+        $this->authorize('view', $component);
+
         $history = $component->installations()
             ->with('asset')
-            ->paginate(25, ['*'], 'history')
+            ->paginate(10, ['*'], 'history')
             ->withQueryString();
 
-        $component->load('activeInstallation.asset');
+        $component->load(['activeInstallation.asset', 'creator']);
 
         // Dikirim sebagai `part`, bukan `component`: Blade memakai variabel
         // internal bernama `$component` saat merender <x-app-layout>, sehingga
@@ -108,6 +128,8 @@ class ComponentController extends Controller
 
     public function edit(Component $component): View
     {
+        $this->authorize('update', $component);
+
         // Dikirim sebagai `part` agar tidak bentrok dengan variabel internal
         // `$component` milik Blade saat merender layout.
         return view('parts.edit', [
@@ -119,6 +141,8 @@ class ComponentController extends Controller
 
     public function update(UpdateComponentRequest $request, Component $component): RedirectResponse
     {
+        $this->authorize('update', $component);
+
         $component->update($request->validated());
 
         return redirect()
@@ -146,7 +170,7 @@ class ComponentController extends Controller
     {
         $components = Component::onlyTrashed()
             ->orderByDesc('deleted_at')
-            ->paginate(20)
+            ->paginate(10)
             ->withQueryString();
 
         return view('parts.trashed', compact('components'));

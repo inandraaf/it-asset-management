@@ -133,6 +133,18 @@
                         <dd class="mt-1 text-sm text-slate-900">{{ $specValue }}</dd>
                     </div>
                 @endforeach
+
+                @if ($part->notes)
+                    <div class="mt-5 border-t border-slate-200 pt-5">
+                        <dt class="text-xs font-medium uppercase tracking-wide text-slate-500">{{ __('Catatan') }}</dt>
+                        <dd class="mt-1 whitespace-pre-line text-sm text-slate-700">{{ $part->notes }}</dd>
+                    </div>
+                @endif
+
+                <div class="mt-5 border-t border-slate-200 pt-5">
+                    <dt class="text-xs font-medium uppercase tracking-wide text-slate-500">{{ __('Dicatat oleh') }}</dt>
+                    <dd class="mt-1 text-sm text-slate-900">{{ $part->creator?->name ?? '—' }}</dd>
+                </div>
             </dl>
 
             @if ($part->notes)

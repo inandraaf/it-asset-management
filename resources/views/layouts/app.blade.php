@@ -17,7 +17,7 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="h-full font-sans antialiased text-slate-900">
-        <div x-data="{ sidebarOpen: false }" class="min-h-full bg-slate-100">
+        <div x-data="{ sidebarOpen: false }" class="min-h-screen bg-slate-100 flex flex-col">
             {{-- Overlay untuk sidebar mobile --}}
             <div x-show="sidebarOpen" x-cloak x-on:click="sidebarOpen = false"
             x-transition.opacity
@@ -25,7 +25,7 @@
 
         @include('layouts.navigation')
 
-        <div class="lg:pl-64">
+        <div class="lg:pl-64 flex-1 flex flex-col">
             {{-- Top bar --}}
             <header class="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-slate-200 bg-white px-4 sm:px-6 lg:px-8">
                 <button type="button" x-on:click="sidebarOpen = true"
@@ -104,9 +104,11 @@
     @endif
 
     {{-- Page Content --}}
-    <main class="px-4 py-6 sm:px-6 lg:px-8">
+    <main class="flex-1 px-4 py-6 sm:px-6 lg:px-8">
         {{ $slot }}
     </main>
+
+    @include('layouts.footer')
 </div>
 </div>
 </body>

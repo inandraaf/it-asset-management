@@ -218,11 +218,16 @@
                                         </span>
                                     </td>
                                     <td class="px-5 py-3.5 text-xs text-slate-600">
-                                        {{-- Tooltip instan (bukan `title` bawaan) + maks 2 baris (X1). --}}
-                                        <x-spec-tooltip :summary="$asset->hardwareSummary()"
-                                                        :detail="$asset->hardwareSummaryDetailed()" />
-                                        @if ($asset->osLabel() !== '—')
-                                            <div class="truncate text-slate-400">{{ $asset->osLabel() }}</div>
+                                        {{-- Spesifikasi laptop (ringkasan manual) prioritas, lalu komponen PC. --}}
+                                        @if ($asset->type->value === 'Laptop' && filled($asset->specs['laptop_specs'] ?? null))
+                                            <div class="truncate text-slate-600">{{ $asset->specs['laptop_specs'] }}</div>
+                                        @else
+                                            {{-- Tooltip instan (bukan `title` bawaan) + maks 2 baris (X1). --}}
+                                            <x-spec-tooltip :summary="$asset->hardwareSummary()"
+                                                            :detail="$asset->hardwareSummaryDetailed()" />
+                                            @if ($asset->osLabel() !== '—')
+                                                <div class="truncate text-slate-400">{{ $asset->osLabel() }}</div>
+                                            @endif
                                         @endif
                                     </td>
                                     <td class="whitespace-nowrap px-5 py-3.5 font-mono text-xs text-slate-600">

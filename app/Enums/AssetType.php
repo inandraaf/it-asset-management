@@ -143,10 +143,14 @@ enum AssetType: string
 
     /**
      * Apakah jenis ini mendukung pemasangan komponen.
+     *
+     * Hanya PC yang komponennya bisa dibongkar/pasang ulang. Laptop
+     * biasanya dipakai utuh tanpa dibuka, sehingga komponennya tidak
+     * ditracking per-unit di sini.
      */
     public function supportsComponents(): bool
     {
-        return $this->isComputer();
+        return $this === self::PC;
     }
 
     /**

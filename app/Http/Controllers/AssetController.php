@@ -33,6 +33,8 @@ class AssetController extends Controller
 
     public function index(Request $request): View
     {
+        $this->authorize('viewAny', Asset::class);
+
         $filter = $this->componentFilter($request);
 
         // Aset yang baru dibuat ditampilkan di baris pertama SEKALI saja.
@@ -86,7 +88,7 @@ class AssetController extends Controller
             ->orderByRaw(AssetType::sqlSortCase('assets.type'))
             ->orderBy('asset_code')
             ->orderBy('id')
-            ->paginate(20)
+            ->paginate(10)
             ->withQueryString();
 
         $departments = Department::orderBy('nama_dept')->get();
@@ -199,6 +201,8 @@ class AssetController extends Controller
 
     public function create(): View
     {
+        $this->authorize('create', Asset::class);
+
         return view('assets.create', [
             'types' => AssetType::options(),
             'departments' => Department::orderBy('nama_dept')->get(),
@@ -291,11 +295,13 @@ class AssetController extends Controller
 
     public function show(Asset $asset): View
     {
+        $this->authorize('view', $asset);
+
         // Riwayat dipaginasi: aset yang sering berpindah tangan tidak memuat
         // seluruh baris sekaligus.
         $history = $asset->assignments()
             ->with('employee.department')
-            ->paginate(25, ['*'], 'history')
+            ->paginate(10, ['*'], 'history')
             ->withQueryString();
 
         $asset->load(['activeAssignment.employee.department', 'creator']);
@@ -315,6 +321,8 @@ class AssetController extends Controller
 
     public function edit(Asset $asset): View
     {
+        $this->authorize('update', $asset);
+
         return view('assets.edit', [
             'asset' => $asset,
             'statuses' => AssetStatus::options(),
@@ -326,6 +334,8 @@ class AssetController extends Controller
 
     public function update(UpdateAssetRequest $request, Asset $asset): RedirectResponse
     {
+        $this->authorize('update', $asset);
+
         $asset->update($request->validated());
 
         return redirect()
@@ -335,6 +345,8 @@ class AssetController extends Controller
 
     public function destroy(Asset $asset): RedirectResponse
     {
+        $this->authorize('delete', $asset);
+
         if ($asset->activeAssignment()->exists()) {
             return redirect()
                 ->route('assets.show', $asset)
@@ -360,7 +372,7 @@ class AssetController extends Controller
     {
         $assets = Asset::onlyTrashed()
             ->orderByDesc('deleted_at')
-            ->paginate(20)
+            ->paginate(10)
             ->withQueryString();
 
         return view('assets.trashed', compact('assets'));

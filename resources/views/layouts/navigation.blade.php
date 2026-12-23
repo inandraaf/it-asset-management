@@ -51,8 +51,8 @@ class="fixed inset-y-0 left-0 z-50 w-64 transform border-r border-slate-200 bg-w
          class="h-9 w-9 shrink-0 rounded-lg object-contain"
          width="36" height="36">
     <div class="min-w-0">
-        <p class="truncate text-sm font-semibold text-slate-900">IT Asset</p>
-        <p class="truncate text-xs text-slate-500">Management</p>
+        <p class="truncate text-sm font-semibold text-slate-900">{{ config('app.name') }}</p>
+        <p class="truncate text-xs text-slate-500">Pura Group Div. Engineering</p>
     </div>
 
     <button type="button" x-on:click="sidebarOpen = false"

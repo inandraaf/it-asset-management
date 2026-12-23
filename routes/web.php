@@ -11,6 +11,7 @@ use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\ZabbixController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -58,6 +59,14 @@ Route::middleware('auth')->group(function () {
     Route::get('assets/{asset}', [AssetController::class, 'show'])
         ->whereNumber('asset')
         ->name('assets.show');
+
+    // Zabbix monitoring (hanya untuk aset komputer yang sudah diisi Zabbix Host ID)
+    Route::get('assets/{asset}/zabbix/metrics', [ZabbixController::class, 'metrics'])
+        ->whereNumber('asset')
+        ->name('assets.zabbix.metrics');
+    Route::post('assets/{asset}/zabbix/refresh', [ZabbixController::class, 'refresh'])
+        ->whereNumber('asset')
+        ->name('assets.zabbix.refresh');
 
     // Komponen: baca untuk semua role
     Route::get('components', [ComponentController::class, 'index'])->name('components.index');

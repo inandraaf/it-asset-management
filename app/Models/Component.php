@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ComponentCategory;
 use App\Enums\ComponentStatus;
+use App\Traits\Auditable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -22,6 +23,7 @@ class Component extends Model
 {
     use HasFactory;
     use SoftDeletes;
+    use Auditable;
 
     /** Kolom kode yang dipakai CodeGenerator. */
     public const CODE_COLUMN = 'component_code';
@@ -56,7 +58,10 @@ class Component extends Model
     {
         static::saving(function (self $component) {
             $component->capacity_mb = self::parseCapacityMb($component->specs['capacity'] ?? null);
+            $component->auditUpdate();
         });
+        static::deleted(fn (self $component) => $component->auditDelete());
+        static::restored(fn (self $component) => $component->auditRestore());
     }
 
     /**

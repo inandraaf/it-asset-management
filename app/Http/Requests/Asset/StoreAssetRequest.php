@@ -70,6 +70,10 @@ class StoreAssetRequest extends FormRequest
                 : ['nullable', 'string', 'max:100'];
         }
 
+        // Spesifikasi laptop (ringkasan teks manual) tidak ada di SPEC_KEYS,
+        // tapi tetap divalidasi dan disimpan.
+        $rules['specs.laptop_specs'] = ['nullable', 'string', 'max:500'];
+
         return $rules;
     }
 
@@ -99,6 +103,8 @@ class StoreAssetRequest extends FormRequest
             // Lokasi fisik hanya untuk CCTV (X2); jenis lain dinolkan di
             // prepareForValidation.
             'location' => ['nullable', 'string', 'max:150'],
+            'zabbix_host_id' => ['nullable', 'string', 'max:50'],
+            'zabbix_monitoring_url' => ['nullable', 'url', 'max:255'],
         ];
 
         if ($type === null) {
@@ -134,6 +140,8 @@ class StoreAssetRequest extends FormRequest
             'ip_address' => $normalize($this->input('ip_address')),
             // Lokasi hanya bermakna untuk CCTV (X2).
             'location' => $type?->supportsLocation() ? $normalize($this->input('location')) : null,
+            'zabbix_host_id' => $normalize($this->input('zabbix_host_id')),
+            'zabbix_monitoring_url' => $normalize($this->input('zabbix_monitoring_url')),
             'specs' => $this->normalizedSpecs(),
         ]);
     }
@@ -154,6 +162,13 @@ class StoreAssetRequest extends FormRequest
             if (is_string($value) && trim($value) !== '') {
                 $clean[$key] = trim($value);
             }
+        }
+
+        // Spesifikasi laptop (ringkasan teks manual) tidak ada di SPEC_KEYS,
+        // tapi tetap disimpan agar tidak hilang.
+        if (isset($input['laptop_specs']) && is_string($input['laptop_specs'])
+            && trim($input['laptop_specs']) !== '') {
+            $clean['laptop_specs'] = trim($input['laptop_specs']);
         }
 
         return $clean;

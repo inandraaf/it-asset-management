@@ -14,6 +14,7 @@ use App\Services\ComponentAllocationService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Request;
 
 /**
  * Pemasangan & pelepasan komponen pada host.
@@ -32,6 +33,8 @@ class ComponentInstallationController extends Controller
      */
     public function attachCreate(Component $component): View|RedirectResponse
     {
+        $this->authorize('create', ComponentInstallation::class);
+
         if (! $component->isInstallable()) {
             return redirect()
                 ->route('components.show', $component)
@@ -48,12 +51,44 @@ class ComponentInstallationController extends Controller
     {
         $asset = Asset::findOrFail($request->integer('asset_id'));
 
+        $oldValues = [
+            'component_status' => $component->status->value,
+            'current_asset' => $component->currentAsset?->asset_code ?? null,
+        ];
+
         $this->allocation->install(
             $component,
             $asset,
             Carbon::parse($request->input('installed_date')),
             $request->input('notes'),
         );
+
+        // Audit log untuk komponen (installed)
+        $component->auditCustom(
+            event: 'installed',
+            oldValues: $oldValues,
+            newValues: [
+                'status' => $component->fresh()->status->value,
+                'installed_to' => $asset->asset_code,
+                'installed_date' => $component->fresh()->activeInstallation?->installed_date?->format('Y-m-d'),
+                'notes' => $request->input('notes'),
+            ],
+        );
+
+        // Audit log untuk installation (created)
+        $installation = $component->fresh()->activeInstallation;
+        if ($installation) {
+            $installation->auditCustom(
+                event: 'created',
+                oldValues: null,
+                newValues: [
+                    'component_id' => $installation->component_id,
+                    'asset_id' => $installation->asset_id,
+                    'installed_date' => $installation->installed_date?->format('Y-m-d'),
+                    'notes' => $installation->notes,
+                ],
+            );
+        }
 
         return redirect()
             ->route('components.show', $component)
@@ -79,12 +114,44 @@ class ComponentInstallationController extends Controller
     {
         $component = Component::findOrFail($request->integer('component_id'));
 
+        $oldValues = [
+            'component_status' => $component->status->value,
+            'current_asset' => $component->currentAsset?->asset_code ?? null,
+        ];
+
         $this->allocation->install(
             $component,
             $asset,
             Carbon::parse($request->input('installed_date')),
             $request->input('notes'),
         );
+
+        // Audit log untuk komponen (installed)
+        $component->auditCustom(
+            event: 'installed',
+            oldValues: $oldValues,
+            newValues: [
+                'status' => $component->fresh()->status->value,
+                'installed_to' => $asset->asset_code,
+                'installed_date' => $component->fresh()->activeInstallation?->installed_date?->format('Y-m-d'),
+                'notes' => $request->input('notes'),
+            ],
+        );
+
+        // Audit log untuk installation (created)
+        $installation = $component->fresh()->activeInstallation;
+        if ($installation) {
+            $installation->auditCustom(
+                event: 'created',
+                oldValues: null,
+                newValues: [
+                    'component_id' => $installation->component_id,
+                    'asset_id' => $installation->asset_id,
+                    'installed_date' => $installation->installed_date?->format('Y-m-d'),
+                    'notes' => $installation->notes,
+                ],
+            );
+        }
 
         return redirect()
             ->route('assets.show', $asset)
@@ -102,10 +169,38 @@ class ComponentInstallationController extends Controller
         // Simpan host asal sebelum pelepasan, untuk menentukan tujuan kembali.
         $originAssetId = $installation->asset_id;
 
+        $oldValues = [
+            'component_status' => $component->status->value,
+            'current_asset' => $installation->asset?->asset_code ?? null,
+            'removed_date' => $installation->removed_date?->format('Y-m-d'),
+        ];
+
         $this->allocation->remove(
             $installation,
             Carbon::parse($request->input('removed_date')),
             $request->input('notes'),
+        );
+
+        // Audit log untuk komponen (removed)
+        $component->auditCustom(
+            event: 'removed',
+            oldValues: $oldValues,
+            newValues: [
+                'status' => $component->fresh()->status->value,
+                'removed_from' => $originAssetId,
+                'removed_date' => $component->fresh()->activeInstallation?->removed_date?->format('Y-m-d') ?? null,
+                'notes' => $installation->fresh()->notes,
+            ],
+        );
+
+        // Audit log untuk installation (updated)
+        $installation->auditCustom(
+            event: 'updated',
+            oldValues: $oldValues,
+            newValues: [
+                'removed_date' => $installation->fresh()->removed_date?->format('Y-m-d'),
+                'notes' => $installation->fresh()->notes,
+            ],
         );
 
         $message = 'Komponen '.$component->component_code.' telah dilepas dan kembali ke gudang.';
@@ -145,12 +240,44 @@ class ComponentInstallationController extends Controller
     {
         $target = Asset::findOrFail($request->integer('asset_id'));
 
+        $oldValues = [
+            'component_status' => $component->status->value,
+            'current_asset' => $component->currentAsset?->asset_code ?? null,
+        ];
+
         $this->allocation->move(
             $component,
             $target,
             Carbon::parse($request->input('move_date')),
             $request->input('notes'),
         );
+
+        // Audit log untuk komponen (moved)
+        $component->auditCustom(
+            event: 'moved',
+            oldValues: $oldValues,
+            newValues: [
+                'status' => $component->fresh()->status->value,
+                'moved_to' => $target->asset_code,
+                'move_date' => $component->fresh()->activeInstallation?->installed_date?->format('Y-m-d'),
+                'notes' => $request->input('notes'),
+            ],
+        );
+
+        // Audit log untuk installation (updated - new installation created)
+        $installation = $component->fresh()->activeInstallation;
+        if ($installation) {
+            $installation->auditCustom(
+                event: 'created',
+                oldValues: null,
+                newValues: [
+                    'component_id' => $installation->component_id,
+                    'asset_id' => $installation->asset_id,
+                    'installed_date' => $installation->installed_date?->format('Y-m-d'),
+                    'notes' => $installation->notes,
+                ],
+            );
+        }
 
         $message = 'Komponen '.$component->component_code.' dipindahkan ke '.$target->asset_code.'.';
 

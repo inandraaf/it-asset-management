@@ -97,6 +97,20 @@
             </x-card>
 
             @if ($asset->type->isComputer())
+                {{-- Spesifikasi laptop — hanya untuk Laptop. --}}
+                @if ($asset->type->value === 'Laptop')
+                    <x-card :title="__('Spesifikasi Laptop')"
+                            :description="__('Ringkasan spesifikasi laptop (RAM, CPU, penyimpanan, dll.).')">
+                        <div>
+                            <x-input-label for="specs_laptop" :value="__('Spesifikasi (ringkasan teks)')" />
+                            <x-text-input id="specs_laptop" name="specs[laptop_specs]" type="text" class="mt-1"
+                                          :value="old('specs.laptop_specs', $asset->specs['laptop_specs'] ?? '')" maxlength="500"
+                                          placeholder="{{ __('Contoh: RAM 8GB DDR4 · CPU Intel i5-1135G7 · SSD 256GB') }}" />
+                            <x-input-error class="mt-2" :messages="$errors->get('specs.laptop_specs')" />
+                        </div>
+                    </x-card>
+                @endif
+
                 <x-card :title="__('Sistem Operasi')"
                         :description="__('Komponen fisik dikelola di bagian Komponen Terpasang pada halaman detail.')">
                     <div>
@@ -105,6 +119,27 @@
                                       :value="old('specs.os', $asset->specs['os'] ?? '')" maxlength="100"
                                       placeholder="{{ __('Contoh: Windows 11 Pro 64-bit') }}" />
                         <x-input-error class="mt-2" :messages="$errors->get('specs.os')" />
+                    </div>
+                </x-card>
+
+                {{-- Monitoring Zabbix --}}
+                <x-card :title="__('Monitoring Zabbix')"
+                        :description="__('Isi Host ID dan URL monitoring Zabbix bila aset ini sudah terpasang agent Zabbix.')">
+                    <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                        <div>
+                            <x-input-label for="zabbix_host_id" :value="__('Zabbix Host ID')" />
+                            <x-text-input id="zabbix_host_id" name="zabbix_host_id" type="text" class="mt-1 font-mono"
+                                          :value="old('zabbix_host_id', $asset->zabbix_host_id ?? '')" maxlength="50"
+                                          placeholder="{{ __('Contoh: 10124') }}" />
+                            <x-input-error class="mt-2" :messages="$errors->get('zabbix_host_id')" />
+                        </div>
+                        <div>
+                            <x-input-label for="zabbix_monitoring_url" :value="__('URL Monitoring Zabbix')" />
+                            <x-text-input id="zabbix_monitoring_url" name="zabbix_monitoring_url" type="url" class="mt-1"
+                                          :value="old('zabbix_monitoring_url', $asset->zabbix_monitoring_url ?? '')" maxlength="255"
+                                          placeholder="{{ __('Contoh: https://zabbix.example.com/zabbix.php?action=host.view&hostid=10124') }}" />
+                            <x-input-error class="mt-2" :messages="$errors->get('zabbix_monitoring_url')" />
+                        </div>
                     </div>
                 </x-card>
             @endif

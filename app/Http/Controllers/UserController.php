@@ -34,7 +34,7 @@ class UserController extends Controller
             ->when($request->filled('role'), fn ($query) => $query
                 ->where('role', $request->string('role')))
             ->orderBy('name')
-            ->paginate(20)
+            ->paginate(10)
             ->withQueryString();
 
         return view('users.index', [

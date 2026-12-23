@@ -30,7 +30,7 @@ class EmployeeController extends Controller
             ->when($request->filled('department_id'), fn ($query) => $query
                 ->where('department_id', $request->integer('department_id')))
             ->orderBy('nama')
-            ->paginate(15)
+            ->paginate(10)
             ->withQueryString();
 
         $departments = Department::orderBy('nama_dept')->get();
@@ -69,7 +69,7 @@ class EmployeeController extends Controller
         $history = $employee->assignments()
             ->with('asset')
             ->orderByDesc('assigned_date')
-            ->paginate(25)
+            ->paginate(10)
             ->withQueryString();
 
         return view('employees.show', compact('employee', 'activeAssignments', 'history'));

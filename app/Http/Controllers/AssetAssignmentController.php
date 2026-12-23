@@ -12,6 +12,7 @@ use App\Services\AssetAllocationService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Request;
 
 /**
  * Alokasi aset: assign, return, dan transfer.
@@ -24,6 +25,8 @@ class AssetAssignmentController extends Controller
 
     public function create(Asset $asset): View|RedirectResponse
     {
+        $this->authorize('create', AssetAssignment::class);
+
         if (! $asset->isAssignable()) {
             return redirect()
                 ->route('assets.show', $asset)
@@ -38,11 +41,40 @@ class AssetAssignmentController extends Controller
 
     public function store(AssignAssetRequest $request, Asset $asset): RedirectResponse
     {
+        $oldValues = [
+            'status' => $asset->status->value,
+            'active_assignment' => $asset->activeAssignment?->employee?->nama ?? null,
+        ];
+
         $assignment = $this->allocation->assign(
             $asset,
             $request->integer('employee_id'),
             Carbon::parse($request->input('assigned_date')),
             $request->input('notes'),
+        );
+
+        // Audit log untuk aset (status berubah menjadi Assigned)
+        $asset->auditCustom(
+            event: 'assigned',
+            oldValues: $oldValues,
+            newValues: [
+                'status' => $asset->fresh()->status->value,
+                'assigned_to' => $assignment->employee->nama,
+                'assigned_date' => $assignment->assigned_date?->format('Y-m-d'),
+                'notes' => $assignment->notes,
+            ],
+        );
+
+        // Audit log untuk assignment (created)
+        $assignment->auditCustom(
+            event: 'created',
+            oldValues: null,
+            newValues: [
+                'asset_id' => $assignment->asset_id,
+                'employee_id' => $assignment->employee_id,
+                'assigned_date' => $assignment->assigned_date?->format('Y-m-d'),
+                'notes' => $assignment->notes,
+            ],
         );
 
         return redirect()
@@ -58,10 +90,36 @@ class AssetAssignmentController extends Controller
     {
         $asset = $assignment->asset;
 
+        $oldValues = [
+            'status' => $asset->status->value,
+            'returned_date' => $assignment->returned_date?->format('Y-m-d'),
+        ];
+
         $this->allocation->return(
             $assignment,
             Carbon::parse($request->input('returned_date')),
             $request->input('notes'),
+        );
+
+        // Audit log untuk aset (status berubah kembali ke Available)
+        $asset->auditCustom(
+            event: 'returned',
+            oldValues: $oldValues,
+            newValues: [
+                'status' => $asset->fresh()->status->value,
+                'returned_date' => $assignment->fresh()->returned_date?->format('Y-m-d'),
+                'notes' => $assignment->fresh()->notes,
+            ],
+        );
+
+        // Audit log untuk assignment (updated)
+        $assignment->auditCustom(
+            event: 'updated',
+            oldValues: $oldValues,
+            newValues: [
+                'returned_date' => $assignment->fresh()->returned_date?->format('Y-m-d'),
+                'notes' => $assignment->fresh()->notes,
+            ],
         );
 
         return redirect()
@@ -90,11 +148,40 @@ class AssetAssignmentController extends Controller
     {
         $previousHolder = $asset->activeAssignment?->employee?->nama;
 
+        $oldValues = [
+            'assigned_to' => $previousHolder,
+            'status' => $asset->status->value,
+        ];
+
         $assignment = $this->allocation->transfer(
             $asset,
             $request->integer('employee_id'),
             Carbon::parse($request->input('transfer_date')),
             $request->input('notes'),
+        );
+
+        // Audit log untuk aset (transfer)
+        $asset->auditCustom(
+            event: 'transferred',
+            oldValues: $oldValues,
+            newValues: [
+                'assigned_to' => $assignment->employee->nama,
+                'status' => $asset->fresh()->status->value,
+                'transfer_date' => $assignment->assigned_date?->format('Y-m-d'),
+                'notes' => $assignment->notes,
+            ],
+        );
+
+        // Audit log untuk assignment baru (created)
+        $assignment->auditCustom(
+            event: 'created',
+            oldValues: null,
+            newValues: [
+                'asset_id' => $assignment->asset_id,
+                'employee_id' => $assignment->employee_id,
+                'assigned_date' => $assignment->assigned_date?->format('Y-m-d'),
+                'notes' => $assignment->notes,
+            ],
         );
 
         return redirect()
