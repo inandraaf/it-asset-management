@@ -27,7 +27,8 @@ Route::middleware('guest')->group(function () {
         ->middleware('prevent-back-cache')
         ->name('login');
 
-    Route::post('login', [AuthenticatedSessionController::class, 'store']);
+    Route::post('login', [AuthenticatedSessionController::class, 'store'])
+        ->middleware('throttle:5,1'); // Maksimal 5 percobaan login per menit
 });
 
 Route::middleware('auth')->group(function () {

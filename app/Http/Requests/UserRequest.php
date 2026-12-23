@@ -37,7 +37,12 @@ class UserRequest extends FormRequest
             'password' => [
                 $isUpdate ? 'nullable' : 'required',
                 'confirmed',
-                Password::defaults(),
+                Password::min(12)
+                    ->letters()
+                    ->mixedCase()
+                    ->numbers()
+                    ->symbols()
+                    ->uncompromised(),
             ],
         ];
     }

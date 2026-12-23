@@ -25,6 +25,7 @@ class UserController extends Controller
     public function index(Request $request): View
     {
         $users = User::query()
+            ->whereNull('deleted_at') // Exclude soft-deleted users from list
             ->when($request->filled('q'), function ($query) use ($request) {
                 $term = '%'.$request->string('q').'%';
                 $query->where(fn ($w) => $w
@@ -106,8 +107,8 @@ class UserController extends Controller
                 ->with('error', 'Anda tidak dapat menghapus akun yang sedang dipakai.');
         }
 
-        // Jangan sampai tidak ada Admin IT tersisa.
-        if ($user->isAdmin() && User::where('role', UserRole::Admin)->count() <= 1) {
+        // Jangan sampai tidak ada Admin IT tersisa (hitung hanya yang aktif).
+        if ($user->isAdmin() && User::where('role', UserRole::Admin)->whereNull('deleted_at')->count() <= 1) {
             return redirect()
                 ->route('users.index')
                 ->with('error', 'Minimal harus ada satu Admin IT. Tambahkan admin lain sebelum menghapus akun ini.');
@@ -119,10 +120,11 @@ class UserController extends Controller
         Asset::where('created_by', $user->id)->update(['created_by' => null]);
         AssetAssignment::where('assigned_by', $user->id)->update(['assigned_by' => null]);
 
+        // Soft delete agar audit trail tetap tercatat.
         $user->delete();
 
         return redirect()
             ->route('users.index')
-            ->with('success', 'Akun '.$username.' berhasil dihapus.');
+            ->with('success', 'Akun '.$username.' berhasil dinonaktifkan (soft delete).');
     }
 }
